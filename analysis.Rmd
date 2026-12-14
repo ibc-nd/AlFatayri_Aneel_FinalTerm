@@ -243,6 +243,132 @@ write.csv(
 file.exists("results/cancer_sample_counts.csv")
 ```
 
+The expression dataset contained 801 samples and 20,531 gene-expression features, while the aligned label dataset contained cancer-type classifications for the same 801 samples. No missing expression measurements or cancer-type labels were detected, and all expression features were numeric. The dataset contained five cancer types: BRCA (300 samples), KIRC (146), LUAD (141), PRAD (136), and COAD (78). Together with the successful sample-ID validation and alignment checks, these results confirmed that the datasets were properly structured and ready for downstream analysis.
+
+
+## Part 2: Visualizations with ggplot2 and PCA
+
+### 2.1 Scatter plot of two variable features
+
+```{r}
+# Loading ggplot2 for plotting
+library(ggplot2)
+
+# Calculating the variance of every expression feature across all 801 samples
+# Cancer labels are NOT used here to rank the features
+feature_variances <- expression_values %>%
+  summarise(
+    across(
+      everything(),
+      ~ var(.x, na.rm = TRUE)
+    )
+  )
+
+# Converting the one-row variance data frame into a named numeric vector
+variance_vector <- unlist(feature_variances)
+
+# Sorting the features from highest variance to lowest variance
+variance_vector <- sort(
+  variance_vector,
+  decreasing = TRUE
+)
+
+# Storing the names of the two features with the largest variances
+top_feature_1 <- names(variance_vector)[1]
+top_feature_2 <- names(variance_vector)[2]
+
+# Printing the names and variances of the two selected features
+cat(
+  "Highest-variance feature:",
+  top_feature_1,
+  "- Variance:",
+  variance_vector[1],
+  "\n"
+)
+
+cat(
+  "Second-highest-variance feature:",
+  top_feature_2,
+  "- Variance:",
+  variance_vector[2],
+  "\n"
+)
+```
+
+This identifies the two most variable expression features (gene_9176 and gene_9175) using only the expression measurements. We can now create a plotting data frame containing the sample IDs, cancer labels, and the two selected expression features.
+
+```{r}
+# Creating a data frame for plotting
+# The labels have already been aligned to the expression-data rows in Part 1
+plot_data <- data.frame(
+  sample_id = expression_data$sample_id,
+  cancer_type = labels_aligned$cancer_type,
+  feature_1 = expression_values[[top_feature_1]],
+  feature_2 = expression_values[[top_feature_2]]
+)
+
+# Inspecting the first few rows to confirm the plotting data look correct
+head(plot_data)
+```
+
+```{r}
+# Creating a scatter plot of the two highest-variance expression features
+top_two_plot <- ggplot(
+  plot_data,
+  aes(
+    x = feature_1,
+    y = feature_2,
+    color = cancer_type
+  )
+) +
+  
+  # Plotting one point for each tumor sample
+  geom_point(
+    alpha = 0.7,
+    size = 2
+  ) +
+  
+  # Adding an informative title, axis labels, and legend title
+  labs(
+    title = "Two Highest-Variance Gene Expression Features by Cancer Type",
+    x = top_feature_1,
+    y = top_feature_2,
+    color = "Cancer Type"
+  ) +
+  
+  # Using the minimal theme required by the assignment
+  theme_minimal() +
+  
+  # Moving the legend to the right for readability
+  theme(
+    legend.position = "right"
+  )
+
+# Displaying the plot in the knitted HTML report
+top_two_plot
+```
+
+The scatter plot shows clear separation of PRAD samples from the other cancer types, with most PRAD samples forming a tight cluster at substantially higher values of both gene_9176 and gene_9175. In contrast, BRCA, COAD, KIRC, and LUAD show considerable overlap at lower expression values, although some BRCA samples extend toward higher values along both axes. Overall, these two highly variable expression features distinguish PRAD relatively well in this two-dimensional view, but they provide less separation among the remaining four cancer types.
+
+```{r}
+# Saving the plot to figures directory as a PDF
+ggsave(
+  filename = "figures/top_two_variable_genes.pdf",
+  plot = top_two_plot,
+  width = 8,
+  height = 6
+)
+
+# Confirming that the PDF was successfully created
+file.exists("figures/top_two_variable_genes.pdf")
+```
+
+
+
+
+
+
+
 
 
 
