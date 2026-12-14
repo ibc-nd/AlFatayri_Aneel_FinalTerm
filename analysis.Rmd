@@ -363,12 +363,134 @@ ggsave(
 file.exists("figures/top_two_variable_genes.pdf")
 ```
 
+### 2.2 Two-dimensional PCA plot
 
+#### Select the 50 Highest-Variance Expression Features
 
+We already calculated and sorted feature variances in Part 2.1, so we can reuse variance_vector
+```{r}
+# Storing the names of the 50 expression features with the highest variance
+top_50_features <- names(variance_vector)[1:50]
 
+# Selecting only those 50 features from the expression data
+pca_data <- expression_values %>%
+  select(all_of(top_50_features))
 
+# Confirming that the PCA input contains 801 samples and 50 features
+dim(pca_data)
+```
 
+#### Run PCA
 
+```{r}
+# Performing principal component analysis on the 50 selected features
+# center = TRUE subtracts each feature's mean
+# scale. = TRUE divides each feature by its standard deviation
+pca_result <- prcomp(
+  pca_data,
+  center = TRUE,
+  scale. = TRUE
+)
+```
 
+#### Calculate the Variance Explained by Each Component
 
+```{r}
+# Calculating the proportion of total variance explained by each principal component
+variance_explained <- (pca_result$sdev^2) /
+  sum(pca_result$sdev^2)
 
+# Converting the proportions to percentages
+variance_explained_percent <- variance_explained * 100
+
+# Storing the percentages explained by PC1 and PC2
+pc1_percent <- variance_explained_percent[1]
+pc2_percent <- variance_explained_percent[2]
+
+# Printing the results
+cat(
+  "Variance explained by PC1:",
+  round(pc1_percent, 2),
+  "%\n"
+)
+
+cat(
+  "Variance explained by PC2:",
+  round(pc2_percent, 2),
+  "%\n"
+)
+```
+
+#### Create a PCA Plotting Data Frame
+
+```{r}
+# Extracting each sample's coordinates for PC1 and PC2
+pca_plot_data <- data.frame(
+  sample_id = expression_data$sample_id,
+  cancer_type = labels_aligned$cancer_type,
+  PC1 = pca_result$x[, 1],
+  PC2 = pca_result$x[, 2]
+)
+
+# Inspecting the first few rows to confirm the data were created correctly
+head(pca_plot_data)
+```
+
+#### Create the PCA Scatter Plot
+
+```{r}
+# Creating a scatter plot of PC1 versus PC2
+pca_plot <- ggplot(
+  pca_plot_data,
+  aes(
+    x = PC1,
+    y = PC2,
+    color = cancer_type
+  )
+) +
+  
+  # Plotting one point for each tumor sample
+  geom_point(
+    alpha = 0.7,
+    size = 2
+  ) +
+  
+  # Adding the required title, variance percentages, and legend label
+  labs(
+    title = "PCA of the 50 Highest-Variance Expression Features",
+    x = paste0(
+      "PC1 (",
+      round(pc1_percent, 2),
+      "% variance explained)"
+    ),
+    y = paste0(
+      "PC2 (",
+      round(pc2_percent, 2),
+      "% variance explained)"
+    ),
+    color = "Cancer Type"
+  ) +
+  
+  # Using the required minimal theme
+  theme_minimal()
+
+# Displaying the PCA plot in the knitted HTML report
+pca_plot
+```
+
+PC1 explained 29.49% of the variance in the 50 highest-variance expression features, while PC2 explained 24.91%, meaning that together the first two principal components captured 54.40% of the total variance. In the PCA plot, PRAD samples form a relatively distinct cluster at low PC1 and high PC2 values, while KIRC samples are also largely separated toward higher PC1 values. BRCA samples cluster primarily at lower PC2 values, whereas LUAD and COAD show the greatest overlap, particularly near the center and upper-middle region of the plot. Although several cancer types display visible clustering and separation in this two-dimensional projection, some overlap remains, especially between LUAD and COAD. Because PCA is an exploratory dimensionality-reduction method, these patterns describe structure within this dataset and should not be interpreted as evidence of predictive classification performance.
+
+```{r}
+# Saving the plot to figures directory as a PDF
+ggsave(
+  filename = "figures/pca_cancer_types.pdf",
+  plot = pca_plot,
+  width = 8,
+  height = 6
+)
+
+# Confirming that the file was successfully created
+file.exists("figures/pca_cancer_types.pdf")
+```
+
+### 2.3 
