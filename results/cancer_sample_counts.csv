@@ -1,0 +1,6 @@
+"cancer_type","n_samples"
+"BRCA",300
+"KIRC",146
+"LUAD",141
+"PRAD",136
+"COAD",78

@@ -10,4 +10,239 @@ output:
 knitr::opts_chunk$set(echo = TRUE, eval = FALSE, cache = TRUE)
 ```
 
+## Part 1: Data import, dimensions, and summaries
+
+### Loading the Packages and Importing the Data
+
+```{r}
+# Loading dplyr for data manipulation, counting, and summarizing
+library(dplyr)
+
+# Reading the gene-expression data using the required relative path
+expression_data <- read.csv(
+  "data/data.csv",
+  check.names = FALSE
+)
+
+# Reading the cancer-type labels using the required relative path
+labels <- read.csv(
+  "data/labels.csv",
+  stringsAsFactors = FALSE,
+  check.names = FALSE
+)
+
+# Displaying the dimensions of both imported data frames
+dim(expression_data)
+dim(labels)
+```
+The first column of each file contains the sample IDs. To make the rest of our analysis easier to understand, I will give those columns clear names.
+
+```{r}
+# Renaming the first column of the expression data as sample_id
+names(expression_data)[1] <- "sample_id"
+
+# Renaming the first column of the labels data as sample_id
+names(labels)[1] <- "sample_id"
+
+# Renaming the second column of the labels data as cancer_type
+names(labels)[2] <- "cancer_type"
+```
+
+### Checking the Sample IDs Before Aligning the Files
+
+```{r}
+# First we want to make sure neither file contains missing sample IDs
+
+# Stopping the analysis if any expression-data sample ID is missing or blank
+if (any(is.na(expression_data$sample_id) |
+        expression_data$sample_id == "")) {
+  stop("Expression data contain missing sample IDs.")
+}
+
+# Stopping the analysis if any label-data sample ID is missing or blank
+if (any(is.na(labels$sample_id) |
+        labels$sample_id == "")) {
+  stop("Labels data contain missing sample IDs.")
+}
+
+# Next we want to check for duplicated sample IDs
+
+# Stopping if the expression data contains duplicate sample IDs
+if (any(duplicated(expression_data$sample_id))) {
+  stop("Expression data contain duplicated sample IDs.")
+}
+
+# Stopping if the labels data contain duplicate sample IDs
+if (any(duplicated(labels$sample_id))) {
+  stop("Labels data contain duplicated sample IDs.")
+}
+
+# We can now check that both files contain exactly the same set of samples
+
+# Finding sample IDs present in the expression data but missing from labels
+missing_from_labels <- setdiff(
+  expression_data$sample_id,
+  labels$sample_id
+)
+
+# Finding sample IDs present in labels but missing from the expression data
+missing_from_expression <- setdiff(
+  labels$sample_id,
+  expression_data$sample_id
+)
+
+# Stopping if the two files do not contain exactly the same sample IDs
+if (length(missing_from_labels) > 0 ||
+    length(missing_from_expression) > 0) {
+  stop("Sample IDs do not match between data.csv and labels.csv.")
+}
+```
+
+No stop() messages were triggered during the sample ID checks, indicating that there were no missing or duplicated sample IDs and that the IDs matched successfully between the expression and label datasets.
+
+### Aligning the Labels to the Expression Data
+
+```{r}
+# Finding the label row corresponding to each expression-data sample
+label_order <- match(
+  expression_data$sample_id,
+  labels$sample_id
+)
+
+# Reordering the labels so they occur in the same order as expression_data
+labels_aligned <- labels %>%
+  slice(label_order)
+
+# Verifying that the sample IDs now occur in exactly the same order
+if (!identical(
+  expression_data$sample_id,
+  labels_aligned$sample_id
+)) {
+  stop("Sample IDs could not be aligned correctly.")
+}
+
+# Reporting successful alignment
+cat("Sample IDs successfully checked and aligned.\n")
+```
+
+### Inspecting the Structure and Dimensions
+
+```{r}
+# Reporting the dimensions of the expression data
+dim(expression_data)
+
+# Examining the structure of the expression data
+# list.len limits the amount printed because there are over 20,000 columns
+str(expression_data, list.len = 10)
+
+# Examine the structure of the aligned label data
+str(labels_aligned)
+```
+
+### Separating the Expression Measurements from the Sample IDs and Calculating Dataset Summaries
+
+```{r}
+# Removing the sample-ID column so only expression features remain
+expression_values <- expression_data %>%
+  select(-sample_id)
+
+# Now we can calculate the requested dataset summaries
+
+# Counting the number of samples
+n_samples <- nrow(expression_data)
+
+# Counting the number of expression features
+n_features <- ncol(expression_values)
+
+# Counting the number of unique cancer types
+n_cancer_types <- n_distinct(
+  labels_aligned$cancer_type,
+  na.rm = TRUE
+)
+
+# Counting missing expression values across all expression columns
+n_missing_expression <- sum(
+  vapply(
+    expression_values,
+    function(x) sum(is.na(x)),
+    numeric(1)
+  )
+)
+
+# Counting missing or blank cancer-type labels
+n_missing_labels <- sum(
+  is.na(labels_aligned$cancer_type) |
+  labels_aligned$cancer_type == ""
+)
+
+# Printing the number of samples
+cat("Number of samples:", n_samples, "\n")
+
+# Printing the number of expression features
+cat("Number of expression features:", n_features, "\n")
+
+# Printing the number of cancer types
+cat("Number of cancer types:", n_cancer_types, "\n")
+
+# Printing the number of missing expression values
+cat("Missing expression values:", n_missing_expression, "\n")
+
+# Printing the number of missing cancer labels
+cat("Missing labels:", n_missing_labels, "\n")
+```
+
+### Confirm that All Expression Measurements are Numeric
+
+```{r}
+# Testing whether every expression-feature column is numeric
+numeric_check <- vapply(
+  expression_values,
+  is.numeric,
+  logical(1)
+)
+
+# Stopping the analysis if any expression feature is not numeric
+if (!all(numeric_check)) {
+  stop("One or more expression features are not numeric.")
+}
+
+# Storing a simple TRUE/FALSE result showing whether all features are numeric
+all_expression_numeric <- all(numeric_check)
+
+# Confirming whether all expression measurements are numeric
+cat(
+  "All expression measurements numeric:",
+  all_expression_numeric,
+  "\n"
+)
+```
+
+### Count Samples Within Each Cancer Type and Create the Cancer-type Count Table
+
+```{r}
+# Counting the number of samples belonging to each cancer type
+cancer_sample_counts <- labels_aligned %>%
+  count(
+    cancer_type,
+    name = "n_samples"
+  ) %>%
+  arrange(desc(n_samples))
+
+# Displaying the completed cancer-type count table
+cancer_sample_counts
+
+# Saving the cancer-type counts as the required CSV file
+# row.names = FALSE prevents R from adding an unwanted row-number column
+write.csv(
+  cancer_sample_counts,
+  "results/cancer_sample_counts.csv",
+  row.names = FALSE
+)
+
+# Verifying that the required results file was successfully created
+file.exists("results/cancer_sample_counts.csv")
+```
+
+
+
 
