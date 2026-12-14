@@ -493,4 +493,78 @@ ggsave(
 file.exists("figures/pca_cancer_types.pdf")
 ```
 
-### 2.3 
+### 2.3 Distribution of one feature
+
+```{r}
+# Creating a data frame containing the highest-variance feature and cancer labels
+variable_gene_data <- data.frame(
+  sample_id = expression_data$sample_id,
+  cancer_type = labels_aligned$cancer_type,
+  expression = expression_values[[top_feature_1]]
+)
+
+# Inspecting the first few rows to confirm the data was created correctly
+head(variable_gene_data)
+
+# Printing the name of the highest-variance expression feature
+cat("Highest-variance feature:", top_feature_1, "\n")
+```
+```{r}
+# Creating a box plot showing the expression distribution of the highest-variance feature for each cancer type
+variable_gene_plot <- ggplot(
+  variable_gene_data,
+  aes(
+    x = cancer_type,
+    y = expression,
+    fill = cancer_type
+  )
+) +
+  
+  # Drawing one box plot for each cancer type
+  geom_boxplot() +
+  
+  # Adding an informative title and axis labels
+  labs(
+    title = paste(
+      "Expression of",
+      top_feature_1,
+      "by Cancer Type"
+    ),
+    x = "Cancer Type",
+    y = paste(top_feature_1, "Expression"),
+    fill = "Cancer Type"
+  ) +
+  
+  # Using the required minimal theme
+  theme_minimal() +
+  
+  # Removing the redundant legend because cancer type is already shown on the x-axis
+  theme(
+    legend.position = "none"
+  )
+
+# Displaying the plot in the knitted HTML report
+variable_gene_plot
+```
+
+The box plot shows a striking difference in gene_9176 expression across the five cancer types. PRAD samples have substantially higher expression values than all other groups, with most values tightly clustered around approximately 17–19. In contrast, KIRC and LUAD have expression values concentrated near zero, although both contain several higher-expression outliers. BRCA also has generally low expression but shows a wider spread and more high-value outliers, while COAD has a higher median and broader central distribution than BRCA, KIRC, and LUAD. Overall, PRAD is clearly separated from the other cancer types for this feature, whereas the remaining four groups show much greater overlap in their expression distributions.
+
+```{r}
+# Saving the box plot as the required PDF file
+ggsave(
+  filename = "figures/variable_gene_by_cancer.pdf",
+  plot = variable_gene_plot,
+  width = 8,
+  height = 6
+)
+
+# Confirming that the figure was successfully saved
+file.exists("figures/variable_gene_by_cancer.pdf")
+```
+
+
+
+
+
+
+
