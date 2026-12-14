@@ -1,0 +1,285 @@
+---
+title: "Final Term Assignment — Exploring Cancer Data in R"
+subtitle: "BIOS 30318/60318: Introduction to Biocomputing, Fall 2026"
+date: "50 points | Due Wednesday, December 16, 2026 at 10:00 PM"
+output: pdf_document
+geometry: margin=0.8in
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, eval = FALSE)
+```
+
+> This is a 50-point Final Term Assignment. It uses the supplied
+> cancer gene-expression dataset.
+
+# Preamble
+
+## Overview
+
+For the final you are being tasked to perform a complete analysis of a
+new dataset. The code requirements themselves will draw from past work,
+including the k-NN clustering introduced this week.
+
+Should you become stuck with a specific step remember your
+troubleshooting steps.
+
+- Write out pseudocode for the step you are trying to accomplish. Can
+  you think of a function or structure to complete any of those steps
+  individually?
+
+- If a solution feels over engineered it probably is, take a break and
+  come back with a clear head.
+
+- Make use of cheatsheets, office hours, and past assignments. Much of
+  this assignment develops on from prior work in the past few weeks.
+
+## Your Task
+
+Gene expression profiles reflect the underlying biological processes
+that distinguish different cell and tissue types, including those
+associated with cancer. As gene expression datasets become cheaper to
+generate there is increasing interest in using gene expression data to
+identify cancer types. This has identified 'marker genes' that can serve
+as a diagnostic biomarker for specific cancer types and subtypes.
+However, the high dimensionality of gene expression datasets presents a
+challenge for machine learning, as not all genes necessarily provide
+information relevant to the classification of samples.
+
+Feature selection, through the filtering of gene expression data, may
+improve model performance by reducing noise, computational complexity,
+and the potential for overfitting, but may also result in the loss of
+biologically informative features. In this assignment, you will use The
+Cancer Genome Atlas (TCGA) Pan-Cancer dataset to investigate how
+pre-filtering gene expression data influences the ability of machine
+learning models to accurately classify samples by cancer type.
+
+Use R to investigate whether gene-expression measurements can distinguish
+samples from five cancer types. You will import and summarize the data, visualize
+gene-expression patterns (including a two-dimensional PCA), practice functions,
+conditionals, loops, filtering and grouping, and compare k-NN classification on
+unfiltered and filtered expression data.
+
+The data contain pseudonymous tumor samples and expression measurements, not a
+representative sample of all people with cancer. Keep conclusions within the
+limits of this dataset and do not attempt to identify individuals.
+
+| Part | Topic | Points |
+|------|-------|--------|
+| 1 | Data import, dimensions, and summaries | 5 |
+| 2 | ggplot2 visualizations and two-dimensional PCA | 15 |
+| 3 | Functions, conditionals, loops, filtering, and grouping | 10 |
+| 4 | k-NN classification with raw vs. filtered data | 15 |
+| 5 | Reproducibility and GitHub | 5 |
+| | **Total** | **50** |
+
+## Data and setup
+
+Use the following supplied files:
+
+- `TCGA-PANCAN-HiSeq-801x20531/data.csv` — 801 samples and 20,531 expression
+  features. The first column contains sample IDs.
+- `TCGA-PANCAN-HiSeq-801x20531/labels.csv` — the cancer-type label for each
+  sample, matched by sample ID.
+
+Create a project directory with a `data/` folder. Copy the two files above into
+it using their original filenames:
+
+```text
+data/data.csv
+data/labels.csv
+```
+
+The expression file is approximately 206 MB. It is a processed expression matrix,
+not a table of raw sequencing counts; analyze the provided numeric values as-is.
+It exceeds GitHub's 100 MB per-file limit, so do not commit it to your repository.
+Document in `README.md` where to obtain the supplied file and how to place it at
+`data/data.csv` before running the analysis. Add `/data/data.csv` to `.gitignore`
+so it is not accidentally committed; keep `data/labels.csv` in the repository.
+
+You need R, `ggplot2`, `class`, `rmarkdown`, and `knitr`, plus Pandoc (included
+with RStudio). Do not install packages inside the R Markdown document.
+
+## R Markdown and submission requirements
+
+Create `analysis.Rmd` with an `html_document` output format, `self_contained: true`,
+and `mathjax: null`. Knit it to `analysis.html`. Put executable analysis in
+evaluated R chunks and written answers in the surrounding narrative. Show code,
+relevant output, tables, plots, and interpretations in the HTML report. Use
+relative paths, create `results/` and `figures/` if needed, and save requested CSV
+files without row names.
+
+Use this YAML header for `analysis.Rmd`:
+
+```yaml
+---
+title: "Cancer data analysis"
+output:
+  html_document:
+    self_contained: true
+    mathjax: null
+---
+```
+
+
+# Assignment
+## Part 1: Data import, dimensions, and summaries (5 points)
+
+Read `data/data.csv` and `data/labels.csv`. Use the sample IDs to confirm that
+the files refer to the same samples and align labels to expression rows. Stop
+with an informative error if IDs are missing, duplicated, or mismatched; do not
+assume the rows already occur in matching order.
+
+Use `dim()`, `str()`, and appropriate summary functions to report the number of
+samples, expression features, cancer types, missing expression values, and
+missing labels. Confirm that expression measurements are numeric. Save a table of
+sample counts by cancer type to `results/cancer_sample_counts.csv`.
+
+
+## Part 2: Visualizations with ggplot2 and PCA (15 points)
+
+Use `ggplot2` for all requested figures. Select the expression features with the
+largest variances without using cancer labels to rank features.
+
+### 2.1 Scatter plot of two variable features (4 points)
+
+Plot the highest-variance feature on the x-axis and the second-highest-variance
+feature on the y-axis. Color points by cancer type. Add an informative title,
+labeled axes using the feature names, a readable legend, and `theme_minimal()`.
+Save the plot to `figures/top_two_variable_genes.pdf` and display it in the
+knitted HTML. Describe visible separation or overlap without making causal or
+clinical claims.
+
+### 2.2 Two-dimensional PCA plot (7 points)
+
+Select the 50 highest-variance features across all samples, center and scale
+them, and use `prcomp()` to calculate principal components. Plot the first two
+components with `ggplot2`, coloring samples by cancer type. Include axis labels
+that show the percentage of variance explained by PC1 and PC2, an informative
+title, and `theme_minimal()`. Save the plot to `figures/pca_cancer_types.pdf`
+and display it in the HTML.
+
+Report the variance explained by each of the first two components and describe
+which cancer types appear separated or overlapping. PCA is an exploratory
+projection; do not treat the plot as a predictive test.
+
+### 2.3 Distribution of one feature (4 points)
+
+Create a box plot of the highest-variance feature grouped by cancer type. Include
+an informative title, labeled axes, and `theme_minimal()`. Save it to
+`figures/variable_gene_by_cancer.pdf` and display it in the HTML. Describe one
+visible difference or overlap.
+
+## Part 3: Functions, conditionals, loops, filtering, and grouping (10 points)
+
+### 3.1 Write and test a function (4 points)
+
+Write `expression_category(x)` for one numeric expression value. Use `if`/`else`
+logic to return:
+
+| Expression value | Return value |
+|------------------|--------------|
+| Missing numeric value | `NA_character_` |
+| `0 <= x < 5` | `"low"` |
+| `5 <= x < 10` | `"medium"` |
+| `x >= 10` | `"high"` |
+
+Reject non-numeric, non-finite, negative, or non-scalar inputs with `stop()` and
+an informative message. Include executable checks at 0, 4.99, 5, 9.99, 10, 20,
+and `NA_real_`. Also check that `-1`, `Inf`, `"five"`, and `c(1, 2)` produce
+errors without stopping the knit.
+
+### 3.2 Apply the function and filter samples (3 points)
+
+Use a `for` loop to classify the expression values of the highest-variance
+feature for each samples. Add the results as an `expression_category` column.
+Use a conditional filter to select samples in the `"high"` category. Save the
+selected sample ID, cancer type, expression value, and category to
+`results/high_expression_samples.csv`.
+
+### 3.3 Group and summarize (3 points)
+
+Create a cancer-type-by-expression-category count table using the loop results.
+Include all 15 cancer-type/category combinations, including zero counts, and
+save it to `results/expression_category_counts.csv`. Report the overall counts
+in the three categories and explain why the cutoffs are programming rules rather
+than validated biological or clinical boundaries.
+
+## Part 4: k-NN classification with raw vs. filtered data (15 points)
+
+For this assignment, **raw** means all expression features in `data.csv` before
+feature filtering; it does not mean raw sequencing counts. **Filtered** means the
+50 highest-variance features. Do not use sample IDs or cancer labels as
+expression features.
+
+### 4.1 Shared train/test split using `caret` (3 points)
+
+Set `set.seed(42)`. Within each cancer type, randomly select 70% of samples for
+training, rounding down to a whole sample. Use the remaining samples for
+testing. Use this same split for both k-NN analyses and report train/test counts
+by cancer type.
+
+### 4.2 k-NN with raw and filtered features (10 points)
+
+Fit two `class::knn()` classifiers with `k = 5`:
+
+1. **Raw:** use all features with nonzero standard deviation in the training set. (5 points)
+2. **Filtered:** select the 50 highest-variance features using training samples
+   only. (5 points)
+
+For each model, calculate scaling means and standard deviations from training
+data only and use them to standardize both training and test data. Set
+`set.seed(42)` immediately before each `class::knn()` call. 
+
+Save the accuracy for both models to `results/knn_raw_vs_filtered_metrics.csv`, including columns
+`Model`, `n_train`, `n_test`, `n_features`, `k`, and `accuracy`. Save both
+confusion tables to `results/knn_raw_vs_filtered_confusion.csv` with columns
+`Model`, `Actual`, `Predicted`, and `Freq`, including all 25 class combinations
+for each model.
+Explain why the raw and filtered models must use the same split, and identify one limitation of this
+single train/test evaluation.
+
+
+### 4.3 Visualize and interpret the kNN clusters (2 points)
+Please plot the kNN classifications using PCA of raw predicted, actual predicted, and actual cancer types.
+Use `patchwork` to combine the PCA plots.
+
+
+## Part 5: Reproducibility and GitHub (5 points)
+
+1. **Rerunnable report (2 points):** Knit `analysis.Rmd` to a self-contained
+   `analysis.html` using relative paths. In a fresh R session, the document must
+   read the two input files and regenerate the requested tables and figures.
+   Create output folders if absent, set seeds where requested, and avoid reliance
+   on objects already in the workspace.
+2. **Documentation and versions (1 point):** Write `README.md` with the required
+   packages and Pandoc, instructions for obtaining and placing the supplied
+   `data.csv` file, the command or steps to knit, and the expected outputs. Save
+   `capture.output(sessionInfo(), file = "results/sessionInfo.txt")`.
+3. **GitHub (2 points):** Make at least three meaningful commits and push the
+   project to your assigned or instructor-approved repository. Do not commit the
+   206 MB `data.csv`; document how to obtain it. Verify the report, code, and
+   other required files are on the repository's default branch. Do not commit
+   credentials or private information.
+
+## GitHub submission checklist
+Create a github repository for your project with `Lastname_Firstname_FinalTerm` as the repository name.
+Submit the URL of your repository on Canvas by **10:00 PM on Wednesday,
+December 16, 2026**. Include:
+
+- `analysis.Rmd`, knitted `analysis.html`, and `README.md`
+- `data/labels.csv` and `.gitignore`
+- Local input `data/data.csv` (required to run the analysis, *** but do not commit it ***)
+- `results/cancer_sample_counts.csv`
+- `results/high_expression_samples.csv` and
+  `results/expression_category_counts.csv`
+- `results/knn_raw_vs_filtered_metrics.csv` and
+  `results/knn_raw_vs_filtered_confusion.csv`
+- `results/sessionInfo.txt`
+- `figures/top_two_variable_genes.pdf`
+- `figures/pca_cancer_types.pdf`
+- `figures/variable_gene_by_cancer.pdf`
+
+Make at least **three meaningful commits** as your work progresses, and push the
+final files to the repository's default branch. Acknowledge external resources, and any AI assistance used. 
+Do not commit credentials or private information. Follow the course academic-integrity policy.
