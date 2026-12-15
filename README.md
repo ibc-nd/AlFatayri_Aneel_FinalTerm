@@ -15,3 +15,7 @@ This project explores gene expression profiles across five cancer types (BRCA, C
 2. Open the project in RStudio. Ensure that ggplot2, dplyr, class, caret, patchwork, rmarkdown, and knitr are installed. Pandoc is also required and is included with RStudio.
 3. Open analysis.Rmd and select Knit to HTML to generate the self-contained analysis.html report and regenerate the required tables and figures.
 4. Reproducibility is maintained through relative file paths, training-set-based feature selection and scaling, and the use of set.seed(42). R and package versions are recorded in results/sessionInfo.txt.
+
+## Acknowledgments
+
+The dataset and assignment instructions were provided through the Introduction to Biocomputing course. ChatGPT was used to assist in troubleshooting R code.
