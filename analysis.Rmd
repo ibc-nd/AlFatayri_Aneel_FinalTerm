@@ -1311,6 +1311,213 @@ The raw and filtered k-NN models must use the same training and testing samples 
 
 ### 4.3 Visualize and interpret the kNN clusters
 
+#### Perform PCA for the Test Samples
+
+```{r}
+library(patchwork)
+
+# Performing PCA using the scaled training data
+knn_pca <- prcomp(
+  filtered_train_scaled,
+  center = FALSE,
+  scale. = FALSE
+)
+
+# Projecting the scaled test data onto the PCA
+knn_pca_test <- predict(
+  knn_pca,
+  newdata = filtered_test_scaled
+)
+
+# Calculating the percentage of variance explained
+knn_pca_variance <- (
+  knn_pca$sdev^2 / sum(knn_pca$sdev^2)
+) * 100
+
+# Displaying the variance explained by PC1 and PC2
+knn_pca_variance[1:2]
+```
+
+#### Create a Data Frame for Plotting
+
+```{r}
+# Creating a data frame containing PCA coordinates and classifications
+knn_pca_df <- data.frame(
+  PC1 = knn_pca_test[, 1],
+  PC2 = knn_pca_test[, 2],
+  Raw_Predicted = factor(
+    raw_predictions,
+    levels = cancer_levels
+  ),
+  Filtered_Predicted = factor(
+    filtered_predictions,
+    levels = cancer_levels
+  ),
+  Actual = test_labels_factor
+)
+
+# Displaying the first six rows of the PCA data frame
+head(knn_pca_df)
+
+# Confirming the dimensions of the PCA data frame
+dim(knn_pca_df)
+```
+
+#### Plot the Raw k-NN Predictions
+
+```{r}
+# Creating a PCA plot colored by raw k-NN predictions
+raw_pca_plot <- ggplot(
+  knn_pca_df,
+  aes(
+    x = PC1,
+    y = PC2,
+    color = Raw_Predicted
+  )
+) +
+  geom_point() +
+  scale_color_discrete(
+    limits = cancer_levels,
+    drop = FALSE
+  ) +
+  labs(
+    title = "Raw k-NN Predictions",
+    x = paste0(
+      "PC1 (", round(knn_pca_variance[1], 2), "%)"
+    ),
+    y = paste0(
+      "PC2 (", round(knn_pca_variance[2], 2), "%)"
+    ),
+    color = "Cancer Type"
+  ) +
+  theme_minimal()
+
+# Displaying the Raw k-NN Prediction Plot
+raw_pca_plot
+```
+
+#### Plot the Filtered k-NN Predictions
+
+```{r}
+# Creating a PCA plot colored by filtered k-NN predictions
+filtered_pca_plot <- ggplot(
+  knn_pca_df,
+  aes(
+    x = PC1,
+    y = PC2,
+    color = Filtered_Predicted
+  )
+) +
+  geom_point() +
+  scale_color_discrete(
+    limits = cancer_levels,
+    drop = FALSE
+  ) +
+  labs(
+    title = "Filtered k-NN Predictions",
+    x = paste0(
+      "PC1 (", round(knn_pca_variance[1], 2), "%)"
+    ),
+    y = paste0(
+      "PC2 (", round(knn_pca_variance[2], 2), "%)"
+    ),
+    color = "Cancer Type"
+  ) +
+  theme_minimal()
+
+# Displaying the filtered k-NN Prediction Plot
+filtered_pca_plot
+```
+
+#### Plot the Actual Cancer Types
+
+```{r}
+# Creating a PCA plot colored by actual cancer types
+actual_pca_plot <- ggplot(
+  knn_pca_df,
+  aes(
+    x = PC1,
+    y = PC2,
+    color = Actual
+  )
+) +
+  geom_point() +
+  scale_color_discrete(
+    limits = cancer_levels,
+    drop = FALSE
+  ) +
+  labs(
+    title = "Actual Cancer Types",
+    x = paste0(
+      "PC1 (", round(knn_pca_variance[1], 2), "%)"
+    ),
+    y = paste0(
+      "PC2 (", round(knn_pca_variance[2], 2), "%)"
+    ),
+    color = "Cancer Type"
+  ) +
+  theme_minimal()
+
+# Displaying the actual cancer types plot
+actual_pca_plot
+```
+
+#### Combine the PCA Plots Using Patchwork
+
+```{r, fig.width=12, fig.height=5}
+# Combining the three PCA plots using patchwork
+knn_combined_plot <- (
+  raw_pca_plot +
+  filtered_pca_plot +
+  actual_pca_plot
+) +
+  plot_layout(
+    ncol = 3,
+    guides = "collect"
+  ) +
+  plot_annotation(
+    title = "Comparison of k-NN Classifications"
+  )
+
+# Positioning the shared legend below the plots
+knn_combined_plot <- knn_combined_plot &
+  theme(legend.position = "bottom")
+
+# Displaying the combined PCA plots
+knn_combined_plot
+```
+
+#### Save the Combined PCA Plot
+
+```{r}
+# Saving the combined PCA plots as a PDF
+ggsave(
+  "figures/knn_pca_comparison.pdf",
+  plot = knn_combined_plot,
+  width = 12,
+  height = 5
+)
+
+# Confirming that the PCA comparison file exists
+file.exists(
+  "figures/knn_pca_comparison.pdf"
+)
+```
+
+#### Interprete the PCA Plots
+
+```{r}
+# Reporting the number of incorrect raw predictions
+sum(raw_predictions != test_labels_factor)
+
+# Reporting the number of incorrect filtered predictions
+sum(filtered_predictions != test_labels_factor)
+
+# Reporting the total variance explained by PC1 and PC2
+sum(knn_pca_variance[1:2])
+```
+
+The PCA plots demonstrate that gene expression profiles can effectively distinguish the five cancer types within this dataset. The first principal component (PC1) explains 29.47% of the variance, while the second principal component (PC2) explains 24.96%, together accounting for approximately 54.43% of the total variance in the selected features. PRAD and KIRC form relatively distinct clusters, while BRCA, LUAD, and COAD exhibit some overlap, particularly between neighboring clusters. Both k-NN models produced classifications that closely matched the actual cancer types. The raw model achieved an accuracy of 99.59%, incorrectly classifying only one of the 242 testing samples. In comparison, the filtered model achieved an accuracy of 100%, correctly classifying all 242 testing samples. This is also reflected in the PCA plots, where the filtered predictions match the actual cancer-type classifications. Despite reducing the number of expression features from 20,252 to 50, a reduction of approximately 99.75%, the filtered model maintained and slightly improved classification accuracy. This suggests that the highest-variance genes retained sufficient information to distinguish the five cancer types and that feature filtering may help reduce unnecessary or redundant information. However, the PCA plots represent only two dimensions of the expression data, and the model accuracies are based on a single train/test split. Therefore, these results do not guarantee that the filtered model would achieve the same accuracy on independent datasets.
 
 
 
