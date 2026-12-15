@@ -670,7 +670,79 @@ The function correctly classifies valid expression values according to the speci
 
 ### 3.2 Apply the function and filter samples
 
+We can build directly from variable_gene_data, which we created in Part 2.3 and which already contains the sample ID, cancer type, and expression value for the highest-variance feature.
+
+```{r}
+# Creating an empty character vector to store the expression category for each sample
+expression_categories <- character(nrow(variable_gene_data))
+
+# Looping through every sample in the data frame
+for (i in 1:nrow(variable_gene_data)) {
+  
+  # Applying the expression_category() function from Part 3.1 to the expression value for the current sample
+  expression_categories[i] <- expression_category(
+    variable_gene_data$expression[i]
+  )
+}
+
+# Now I can add the classifications to the data frame
+
+# Adding the completed category vector as a new column
+variable_gene_data$expression_category <- expression_categories
+
+# Inspecting the first few rows to confirm the new column was added
+head(variable_gene_data)
+```
+
+#### Check the Category Counts
+
+```{r}
+# Counting how many samples fall into each expression category
+table(
+  variable_gene_data$expression_category,
+  useNA = "ifany"
+)
+```
 
 
+#### Filter Samples with High Expression
+
+```{r}
+# Selecting only samples classified as high expression
+high_expression_samples <- variable_gene_data %>%
+  
+  # Keeping rows where the category is "high"
+  filter(expression_category == "high") %>%
+  
+  # Keeping only the columns required
+  select(
+    sample_id,
+    cancer_type,
+    expression,
+    expression_category
+  )
+
+# Displaying the high-expression samples
+high_expression_samples
+
+# Reporting the number of high-expression samples
+nrow(high_expression_samples)
+```
+The expression_category() function classified 139 of the 801 samples as having high expression of the highest-variance feature, gene_9176, meaning their expression values were 10 or greater. The displayed high-expression samples are predominantly PRAD, with expression values generally well above the cutoff. These results show that a relatively small subset of samples falls into the high-expression category for gene_9176, which is consistent with the strong separation of PRAD seen in the earlier visualizations.
+
+#### Save the Required CSV File
+
+```{r}
+# Saving the high-expression samples to the required CSV file
+# row.names = FALSE prevents R from adding an extra row-number column
+write.csv(
+  high_expression_samples,
+  "results/high_expression_samples.csv",
+  row.names = FALSE
+)
+
+# Verifying that the required file exists
+file.exists("results/high_expression_samples.csv")
+```
 
 
