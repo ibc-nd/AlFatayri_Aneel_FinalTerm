@@ -562,7 +562,113 @@ ggsave(
 file.exists("figures/variable_gene_by_cancer.pdf")
 ```
 
+## Part 3: Functions, conditionals, loops, filtering, and grouping 
 
+### 3.1 Write and test a function
+
+#### Create the Function
+
+```{r}
+# Creating a function that classifies one expression value
+expression_category <- function(x) {
+  
+  # Making sure the input contains exactly one value
+  if (length(x) != 1) {
+    stop("Input must be a single value.")
+  }
+  
+  # Making sure the input is numeric
+  if (!is.numeric(x)) {
+    stop("Input must be numeric.")
+  }
+  
+  # If the numeric value is missing, return a missing character value
+  if (is.na(x)) {
+    return(NA_character_)
+  }
+  
+  # Rejecting infinite or otherwise non-finite numeric values
+  if (!is.finite(x)) {
+    stop("Input must be a finite numeric value.")
+  }
+  
+  # Rejecting negative expression values
+  if (x < 0) {
+    stop("Expression value cannot be negative.")
+  }
+  
+  # Classifying values from 0 up to, but not including 5
+  if (x < 5) {
+    return("low")
+    
+  # Classifying values from 5 up to, but not including 10
+  } else if (x < 10) {
+    return("medium")
+    
+  # Classifying values of 10 or greater
+  } else {
+    return("high")
+  }
+}
+```
+
+#### Test the Valid Values
+
+```{r}
+# Testing the lower boundary of the "low" category
+expression_category(0)
+
+# Testing a value just below the low/medium boundary
+expression_category(4.99)
+
+# Testing the lower boundary of the "medium" category
+expression_category(5)
+
+# Testing a value just below the medium/high boundary
+expression_category(9.99)
+
+# Testing the lower boundary of the "high" category
+expression_category(10)
+
+# Testing another high expression value
+expression_category(20)
+
+# Testing a missing numeric value
+expression_category(NA_real_)
+```
+
+#### Test Invalid Inputs Without Stopping the Knit
+
+We can use the function use tryCatch() to produce errors without stopping the R Markdown document.
+
+```{r}
+# Testing a negative value and printing the expected error message
+tryCatch(
+  expression_category(-1),
+  error = function(e) cat("Expected error:", e$message, "\n")
+)
+
+# Testing an infinite value and printing the expected error message
+tryCatch(
+  expression_category(Inf),
+  error = function(e) cat("Expected error:", e$message, "\n")
+)
+
+# Testing a character input and printing the expected error message
+tryCatch(
+  expression_category("five"),
+  error = function(e) cat("Expected error:", e$message, "\n")
+)
+
+# Testing a vector containing more than one value
+tryCatch(
+  expression_category(c(1, 2)),
+  error = function(e) cat("Expected error:", e$message, "\n")
+)
+```
+The function correctly classifies valid expression values according to the specified cutoffs while separately handling missing numeric values. Invalid inputs are rejected with informative error messages, and tryCatch() allows those required error tests to be demonstrated without interrupting the knitting of the final report.
+
+### 3.2 Apply the function and filter samples
 
 
 
