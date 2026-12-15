@@ -839,6 +839,129 @@ Overall, 633 of the 801 samples were classified as low expression, 29 as medium 
 
 ## Part 4:  k-NN classification with raw vs. filtered data
 
+### 4.1 Shared train/test split using caret
+
+```{r}
+# Loading dplyr and caret
+library(dplyr)
+library(caret)
+
+# Setting the random seed so the train/test split can be reproduced
+set.seed(42)
+
+# Creating a table containing sample information and its row number
+sample_info <- labels_aligned %>%
+  
+  # Adding the original row number of each sample
+  mutate(row_id = row_number()) %>%
+  
+  # Keeping only the columns needed for the split
+  select(row_id, sample_id, cancer_type)
+
+# Inspecting the first few rows
+head(sample_info)
+```
+
+#### Select 70% of Each Cancer Type, Rounding Down
+
+```{r}
+# Randomly selecting 70% of the samples from each cancer type for training
+train_samples <- sample_info %>%
+  
+  # Separating the data by cancer type
+  group_by(cancer_type) %>%
+  
+  # For each cancer type, randomly sample exactly 70%, rounded down
+  group_modify(
+    ~ slice_sample(
+      .x,
+      n = floor(0.70 * nrow(.x))
+    )
+  ) %>%
+  
+  # Removing the grouping after the sampling is complete
+  ungroup()
+```
+
+#### Define the Test Samples
+
+```{r}
+# Putting all samples that were not selected for training into the test set
+test_samples <- sample_info %>%
+  
+  # Removing rows whose row_id appears in the training set
+  anti_join(
+    train_samples,
+    by = "row_id"
+  )
+
+# Saving the original expression-data row numbers for training
+train_index <- sort(train_samples$row_id)
+
+# Saving the original expression-data row numbers for testing
+test_index <- sort(test_samples$row_id)
+
+# Checking the total number of training samples
+length(train_index)
+
+# Checking the total number of testing samples
+length(test_index)
+```
+
+#### Create the Corresponding Cancer-type Labels
+
+```{r}
+# Storing the cancer-type labels for the training samples
+train_labels <- labels_aligned$cancer_type[train_index]
+
+# Storing the cancer-type labels for the testing samples
+test_labels <- labels_aligned$cancer_type[test_index]
+```
+
+#### Report the Train/Test Counts for Each Cancer-type
+
+```{r}
+# Counting training samples within each cancer type
+train_counts <- train_samples %>%
+  count(
+    cancer_type,
+    name = "n_train"
+  )
+
+# Counting testing samples within each cancer type
+test_counts <- test_samples %>%
+  count(
+    cancer_type,
+    name = "n_test"
+  )
+
+# Combining the training and testing counts into one table
+split_counts <- train_counts %>%
+  full_join(
+    test_counts,
+    by = "cancer_type"
+  ) %>%
+  
+  # Sorting the table alphabetically by cancer type
+  arrange(cancer_type)
+
+# Displaying the completed train/test count table
+split_counts
+```
+
+```{r}
+# Confirming that training and testing together contain all 801 samples
+length(train_index) + length(test_index)
+
+# Confirming that no sample appears in both sets
+length(intersect(train_index, test_index))
+```
+
+Using set.seed(42), samples were randomly divided into training and testing sets within each cancer type. For each group, 70% of the samples were assigned to the training set with the number rounded down, and all remaining samples were assigned to the test set. This produced 559 training samples and 242 testing samples overall. The resulting train_index and test_index objects were retained so that the exact same sample split can be used for both the raw and filtered k-NN analyses, allowing their classification performance to be compared on the same test samples.
+
+### 4.2 k-NN with raw and filtered features
+
+
 
 
 
