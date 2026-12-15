@@ -10,6 +10,18 @@ output:
 knitr::opts_chunk$set(echo = TRUE, eval = FALSE, cache = TRUE)
 ```
 
+```{r}
+# Creating the results directory if it does not exist
+if (!dir.exists("results")) {
+  dir.create("results")
+}
+
+# Creating the figures directory if it does not exist
+if (!dir.exists("figures")) {
+  dir.create("figures")
+}
+```
+
 ## Part 1: Data import, dimensions, and summaries
 
 ### Loading the Packages and Importing the Data
@@ -1519,6 +1531,20 @@ sum(knn_pca_variance[1:2])
 
 The PCA plots demonstrate that gene expression profiles can effectively distinguish the five cancer types within this dataset. The first principal component (PC1) explains 29.47% of the variance, while the second principal component (PC2) explains 24.96%, together accounting for approximately 54.43% of the total variance in the selected features. PRAD and KIRC form relatively distinct clusters, while BRCA, LUAD, and COAD exhibit some overlap, particularly between neighboring clusters. Both k-NN models produced classifications that closely matched the actual cancer types. The raw model achieved an accuracy of 99.59%, incorrectly classifying only one of the 242 testing samples. In comparison, the filtered model achieved an accuracy of 100%, correctly classifying all 242 testing samples. This is also reflected in the PCA plots, where the filtered predictions match the actual cancer-type classifications. Despite reducing the number of expression features from 20,252 to 50, a reduction of approximately 99.75%, the filtered model maintained and slightly improved classification accuracy. This suggests that the highest-variance genes retained sufficient information to distinguish the five cancer types and that feature filtering may help reduce unnecessary or redundant information. However, the PCA plots represent only two dimensions of the expression data, and the model accuracies are based on a single train/test split. Therefore, these results do not guarantee that the filtered model would achieve the same accuracy on independent datasets.
 
+## Part 5: Reproducibility and GitHub
+
+### 5.2 Session Information
+
+```{r}
+# Saving R session and package version information
+capture.output(
+  sessionInfo(),
+  file = "results/sessionInfo.txt"
+)
+
+# Confirming that the session information file exists
+file.exists("results/sessionInfo.txt")
+```
 
 
 
