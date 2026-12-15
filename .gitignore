@@ -6,3 +6,5 @@
 Tutorial13.Rmd
 FinalTerm_CancerData.pdf
 /analysis_cache/html/
+*.Rproj
+.Rproj.user/
