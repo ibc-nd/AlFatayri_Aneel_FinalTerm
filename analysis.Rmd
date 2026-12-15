@@ -961,9 +961,355 @@ Using set.seed(42), samples were randomly divided into training and testing sets
 
 ### 4.2 k-NN with raw and filtered features
 
+#### Set Up the Cancer-type Levels
 
+```{r}
+# Storing all five cancer-type names in a consistent order
+cancer_levels <- sort(unique(labels_aligned$cancer_type))
 
+# Converting the training labels to a factor using all five cancer types
+train_labels_factor <- factor(
+  train_labels,
+  levels = cancer_levels
+)
 
+# Converting the testing labels to a factor using the same levels
+test_labels_factor <- factor(
+  test_labels,
+  levels = cancer_levels
+)
+```
+
+#### Raw k-NN Model
+
+```{r}
+# Calculating the standard deviation of every expression feature using only the training samples
+raw_training_sd <- vapply(
+  expression_values,
+  function(x) sd(x[train_index], na.rm = TRUE),
+  numeric(1)
+)
+
+# Keeping only features with a finite standard deviation greater than zero
+raw_features <- names(
+  raw_training_sd[
+    is.finite(raw_training_sd) &
+    raw_training_sd > 0
+  ]
+)
+
+# Reporting how many raw features remain
+length(raw_features)
+```
+
+#### Create the Raw Training and Testing Matrices
+
+```{r}
+# Extracting the selected raw features for the training samples
+raw_train <- expression_values[
+  train_index,
+  raw_features,
+  drop = FALSE
+]
+
+# Extracting the exact same features for the testing samples
+raw_test <- expression_values[
+  test_index,
+  raw_features,
+  drop = FALSE
+]
+
+# Converting both data frames to numeric matrices for k-NN
+raw_train <- as.matrix(raw_train)
+raw_test <- as.matrix(raw_test)
+```
+
+#### Calculate Scaling Values from Training Data Only
+
+```{r}
+# Calculating the mean of each feature using only training samples
+raw_means <- colMeans(raw_train)
+
+# Calculating the standard deviation of each feature using only training samples
+raw_sds <- apply(raw_train, 2, sd)
+
+# Centering and scaling the training matrix using training-set statistics
+raw_train_scaled <- scale(
+  raw_train,
+  center = raw_means,
+  scale = raw_sds
+)
+
+# Centering and scaling the test matrix using the SAME training-set statistics
+raw_test_scaled <- scale(
+  raw_test,
+  center = raw_means,
+  scale = raw_sds
+)
+```
+
+#### Run the Raw k-NN Classifier
+
+```{r}
+# Setting the required seed immediately before running k-NN
+set.seed(42)
+
+# Predicting the cancer type of each test sample using k = 5
+raw_predictions <- class::knn(
+  train = raw_train_scaled,
+  test = raw_test_scaled,
+  cl = train_labels_factor,
+  k = 5
+)
+
+# Calculating the proportion of correctly classified test samples
+raw_accuracy <- mean(
+  raw_predictions == test_labels_factor
+)
+
+# Displaying the raw-model accuracy
+raw_accuracy
+```
+
+#### Filtered k-NN Model
+
+#### Calculate Training-set Feature Variances
+
+```{r}
+# Calculating the variance of every feature using only training samples
+training_variances <- vapply(
+  expression_values,
+  function(x) var(x[train_index], na.rm = TRUE),
+  numeric(1)
+)
+
+# Sorting the variances from highest to lowest
+training_variances <- sort(
+  training_variances,
+  decreasing = TRUE
+)
+
+# Selecting the names of the 50 highest-variance training-set features
+filtered_features <- names(training_variances)[1:50]
+
+# Displaying the selected feature names
+filtered_features
+
+# Confirming that exactly 50 features were selected
+length(filtered_features)
+```
+#### Create Filtered Training and Testing Matrices
+
+```{r}
+# Extracting the 50 selected features for training samples
+filtered_train <- expression_values[
+  train_index,
+  filtered_features,
+  drop = FALSE
+]
+
+# Extracting the same 50 features for testing samples
+filtered_test <- expression_values[
+  test_index,
+  filtered_features,
+  drop = FALSE
+]
+
+# Converting both to numeric matrices
+filtered_train <- as.matrix(filtered_train)
+filtered_test <- as.matrix(filtered_test)
+```
+
+#### Calculate Scaling Values from Filtered Training Data Only
+
+```{r}
+# Calculating training-set means for the 50 selected features
+filtered_means <- colMeans(filtered_train)
+
+# Calculating training-set standard deviations for the 50 selected features
+filtered_sds <- apply(filtered_train, 2, sd)
+
+# Stopping if any selected feature unexpectedly has zero standard deviation
+if (any(filtered_sds == 0 | !is.finite(filtered_sds))) {
+  stop("A selected filtered feature has zero or invalid training-set standard deviation.")
+}
+
+# Standardizing the filtered training data
+filtered_train_scaled <- scale(
+  filtered_train,
+  center = filtered_means,
+  scale = filtered_sds
+)
+
+# Standardizing the test data using the TRAINING means and standard deviations
+filtered_test_scaled <- scale(
+  filtered_test,
+  center = filtered_means,
+  scale = filtered_sds
+)
+```
+
+#### Run the Filtered k-NN Classifier
+
+```{r}
+# Setting the required seed immediately before the second k-NN call
+set.seed(42)
+
+# Predicting test-sample cancer types using the filtered feature set
+filtered_predictions <- class::knn(
+  train = filtered_train_scaled,
+  test = filtered_test_scaled,
+  cl = train_labels_factor,
+  k = 5
+)
+
+# Calculating filtered-model accuracy
+filtered_accuracy <- mean(
+  filtered_predictions == test_labels_factor
+)
+
+# Displaying the filtered-model accuracy
+filtered_accuracy
+```
+
+#### Create the Required Metrics Table
+
+```{r}
+# Creating one summary table containing results from both models
+knn_metrics <- data.frame(
+  Model = c("Raw", "Filtered"),
+  
+  n_train = c(
+    nrow(raw_train_scaled),
+    nrow(filtered_train_scaled)
+  ),
+  
+  n_test = c(
+    nrow(raw_test_scaled),
+    nrow(filtered_test_scaled)
+  ),
+  
+  n_features = c(
+    ncol(raw_train_scaled),
+    ncol(filtered_train_scaled)
+  ),
+  
+  k = c(5, 5),
+  
+  accuracy = c(
+    raw_accuracy,
+    filtered_accuracy
+  )
+)
+
+# Displaying the comparison
+knn_metrics
+
+# Saving the required model-performance table
+write.csv(
+  knn_metrics,
+  "results/knn_raw_vs_filtered_metrics.csv",
+  row.names = FALSE
+)
+```
+
+The raw k-NN model used 20,252 expression features and correctly classified 241 of the 242 test samples, producing an accuracy of approximately 99.59%. In comparison, the filtered model used only the 50 highest-variance features selected from the training data and correctly classified all 242 test samples, resulting in 100% accuracy. So reducing the feature set from 20,252 to 50 features maintained and slightly improved classification performance while greatly reducing the dimensionality of the data. This suggests that, for this particular train/test split, the highest-variance features retained sufficient information to distinguish the five cancer types without requiring the full expression dataset. It is important to keep in mind that because these results are based on a single train/test split, they should not be interpreted as evidence that the filtered model will always achieve perfect classification on new data.
+
+#### Create the Raw Confusion Table
+
+```{r}
+# Creating a 5-by-5 confusion table for the raw model
+raw_confusion <- table(
+  Actual = test_labels_factor,
+  Predicted = factor(
+    raw_predictions,
+    levels = cancer_levels
+  )
+)
+
+# Converting the table into a data frame
+raw_confusion_df <- as.data.frame(raw_confusion)
+
+# Adding a column identifying the model
+raw_confusion_df$Model <- "Raw"
+
+# Putting the model name first
+raw_confusion_df <- raw_confusion_df %>%
+  select(
+    Model,
+    Actual,
+    Predicted,
+    Freq
+  )
+```
+
+#### Create the Filtered Confusion Table
+
+```{r}
+# Creating a 5-by-5 confusion table for the filtered model
+filtered_confusion <- table(
+  Actual = test_labels_factor,
+  Predicted = factor(
+    filtered_predictions,
+    levels = cancer_levels
+  )
+)
+
+# Converting it to a data frame
+filtered_confusion_df <- as.data.frame(
+  filtered_confusion
+)
+
+# Adding the model name
+filtered_confusion_df$Model <- "Filtered"
+
+# Putting the columns in the required order
+filtered_confusion_df <- filtered_confusion_df %>%
+  select(
+    Model,
+    Actual,
+    Predicted,
+    Freq
+  )
+
+# Combining raw and filtered confusion results
+knn_confusion <- bind_rows(
+  raw_confusion_df,
+  filtered_confusion_df
+)
+
+# Displaying the completed table
+knn_confusion
+
+# Each model should contain all 5 × 5 = 25 actual/predicted combinations, giving 50 rows total
+
+# Confirming that all 25 combinations for both models are present
+nrow(knn_confusion)
+```
+The confusion tables show that the vast majority of test samples were classified correctly, as most observations fall along the diagonal where the actual and predicted cancer types match. For the raw model, 241 of the 242 test samples were classified correctly, with only one off-diagonal misclassification. In contrast, the filtered model correctly classified all 242 test samples, so all of its nonzero counts occur on the diagonal of the confusion table. The table includes all 25 possible actual–predicted cancer-type combinations for each model, including combinations with zero observations, allowing the classification patterns of the raw and filtered models to be compared directly.
+
+```{r}
+# Saving the combined confusion table
+write.csv(
+  knn_confusion,
+  "results/knn_raw_vs_filtered_confusion.csv",
+  row.names = FALSE
+)
+
+# Confirming that the metrics file exists
+file.exists(
+  "results/knn_raw_vs_filtered_metrics.csv"
+)
+
+# Confirming that the confusion-table file exists
+file.exists(
+  "results/knn_raw_vs_filtered_confusion.csv"
+)
+```
+
+The raw and filtered k-NN models must use the same training and testing samples so that their accuracies are directly comparable. If different samples were used for each model, differences in performance could result from differences in the train/test split rather than from the effect of feature filtering itself. One limitation that I thought about is that model performance is evaluated using only a single train/test split. The measured accuracy may therefore depend partly on which particular samples happened to be assigned to the training and testing sets. Repeated resampling or cross-validation are attractive alternatives that would provide a more robust estimate of model performance.
+
+### 4.3 Visualize and interpret the kNN clusters
 
 
 
