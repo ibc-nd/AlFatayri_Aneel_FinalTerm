@@ -746,3 +746,103 @@ file.exists("results/high_expression_samples.csv")
 ```
 
 
+### 3.3 Group and summarize
+
+#### Count the Observed Cancer Type/Category Combinations
+
+```{r}
+# Counting the number of samples in each cancer type and expression category
+observed_counts <- variable_gene_data %>%
+  count(
+    cancer_type,
+    expression_category,
+    name = "n_samples"
+  )
+```
+
+#### Create All 15 Possible Combinations
+
+There are 5 cancer types and 3 expression categories, so the final table must contain: 5 × 3 = 15 combinations.
+
+```{r}
+# Storing the three possible expression categories
+category_levels <- c("low", "medium", "high")
+
+# Creating every possible cancer type/category combination
+all_combinations <- expand.grid(
+  cancer_type = sort(unique(variable_gene_data$cancer_type)),
+  expression_category = category_levels,
+  stringsAsFactors = FALSE
+)
+
+# Joining observed counts onto all possible combinations
+expression_category_counts <- all_combinations %>%
+  
+  # Matching each cancer type/category combination to its observed count
+  left_join(
+    observed_counts,
+    by = c("cancer_type", "expression_category")
+  ) %>%
+  
+  # Replacing missing counts with zero
+  mutate(
+    n_samples = coalesce(n_samples, 0L)
+  ) %>%
+  
+  # Arranging the results by cancer type and category
+  arrange(
+    cancer_type,
+    factor(
+      expression_category,
+      levels = category_levels
+    )
+  )
+
+# Displaying all cancer type/category combinations
+expression_category_counts
+
+# Verifying that all 15 combinations are included
+nrow(expression_category_counts)
+```
+
+#### Save the Required Table
+
+```{r}
+# Saving the completed count table without an extra row-number column
+write.csv(
+  expression_category_counts,
+  "results/expression_category_counts.csv",
+  row.names = FALSE
+)
+
+# Confirming that the output file was created successfully
+file.exists("results/expression_category_counts.csv")
+```
+
+#### Calculate the Overall Counts for Low, Medium, and High Expression
+
+```{r}
+# Counting the total number of samples in each expression category
+overall_category_counts <- variable_gene_data %>%
+  count(
+    expression_category,
+    name = "n_samples"
+  )
+
+# Displaying the overall category counts
+overall_category_counts
+
+# We can also confirm that these totals add up to all 801 samples
+sum(overall_category_counts$n_samples)
+```
+Overall, 633 of the 801 samples were classified as low expression, 29 as medium expression, and 139 as high expression for gene_9176. The low-expression category therefore contained the majority of samples, while relatively few samples fell into the medium category. These categories are based on the predefined cutoffs used in the expression_category() function: less than 5 for low, 5 to less than 10 for medium, and 10 or greater for high. These thresholds were chosen as programming rules for organizing the data in this assignment and should not be interpreted as validated biological or clinical boundaries, since no evidence was provided that these specific cutoff values correspond to biologically distinct expression states or clinically meaningful categories.
+
+## Part 4:  k-NN classification with raw vs. filtered data
+
+
+
+
+
+
+
+
